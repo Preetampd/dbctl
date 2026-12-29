@@ -13,7 +13,6 @@ allow some days.
 
 - A password, key or secret reaching a log, a report, a generated script or a process list.
 - A way to make dbctl run commands from untrusted input (config values, host names, file names).
-- A change to a production primary that was not confirmed by the operator.
 
 ## Supported versions
 
