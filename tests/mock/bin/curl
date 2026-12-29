@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+# test double for curl: records the arguments and the stdin config (the URL), writes a fake download
+in="$(cat)"
+echo "curl $*" >> "${MOCK_LOG:-/dev/null}"
+printf '%s\n' "$in" | sed 's/^/CURL| /' >> "${MOCK_LOG:-/dev/null}"
+out=""
+while (( $# )); do case "$1" in -o) out="$2"; shift 2 ;; *) shift ;; esac; done
+if [[ -n "$out" ]]; then printf 'mockzipcontent' > "$out"; fi
+exit "${MOCK_CURL_RC:-0}"

@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+echo "unzip $*" >> "${MOCK_LOG:-/dev/null}"
+dest=""
+while (( $# )); do case "$1" in -d) dest="$2"; shift 2 ;; *) shift ;; esac; done
+mkdir -p "$dest/bin" "$dest/dbs"
+# the real gold image already contains bin/oracle (runInstaller links, registers and configures it)
+printf '#!/bin/sh\necho oracle\n' > "$dest/bin/oracle"; chmod +x "$dest/bin/oracle"
+cat > "$dest/runInstaller" <<'EOS'
+#!/usr/bin/env bash
+echo "runInstaller $*" >> "$MOCK_LOG"
+rsp=""; while (( $# )); do case "$1" in -responseFile) rsp="$2"; shift 2 ;; *) shift ;; esac; done
+sed 's/^/RSP| /' "$rsp" >> "$MOCK_LOG"
+if [[ -n "${MOCK_RUNINSTALLER_RC:-}" ]]; then echo "runInstaller failed (mock)" >&2; exit "$MOCK_RUNINSTALLER_RC"; fi
+mkdir -p "$ORACLE_HOME/bin" "$MOCK_INVENTORY/ContentsXML"
+printf '<INVENTORY><HOME_LIST><HOME NAME="mock" LOC="%s" TYPE="O" IDX="1"/></HOME_LIST></INVENTORY>\n' "$ORACLE_HOME" > "$MOCK_INVENTORY/ContentsXML/inventory.xml"
+printf '#!/bin/sh\necho oracle\n' > "$ORACLE_HOME/bin/oracle"; chmod +x "$ORACLE_HOME/bin/oracle"
+printf '#!/bin/sh\necho "orainstRoot.sh ran" >> "$MOCK_LOG"\n' > "$MOCK_INVENTORY/orainstRoot.sh"; chmod +x "$MOCK_INVENTORY/orainstRoot.sh"
+printf '#!/bin/sh\necho "root.sh ran" >> "$MOCK_LOG"\n' > "$ORACLE_HOME/root.sh"; chmod +x "$ORACLE_HOME/root.sh"
+exit 6
+EOS
+chmod +x "$dest/runInstaller"

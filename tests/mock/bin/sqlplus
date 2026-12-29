@@ -1,0 +1,81 @@
+#!/usr/bin/env bash
+in="$(cat)"
+mkdir -p "$MOCK_STATE"
+st="$MOCK_STATE"
+printf '%s\n' "$in" | sed -E 's#(connect sys/")[^"]*#\1***#; s/^/SQL| /' >> "$MOCK_LOG"
+# read-only audit of an existing primary (dbctl primary_check): MOCK_AUDIT=file overrides the answer
+if [[ "$in" == *DBCTL_AUDIT_BEGIN* ]]; then
+  [[ -n "${MOCK_AUDIT_FAIL:-}" ]] && { echo "ORA-01017: invalid username/password; logon denied"; exit 1; }
+  echo DBCTL_AUDIT_BEGIN
+  if [[ -n "${MOCK_AUDIT:-}" && -r "$MOCK_AUDIT" ]]; then cat "$MOCK_AUDIT"; else cat <<'EOA'
+LOG_MODE=ARCHIVELOG
+FORCE_LOGGING=YES
+FLASHBACK=YES
+ROLE=PRIMARY
+PROT_MODE=MAXIMUM PERFORMANCE
+DBNAME=ORCL
+DBUNIQ=ORCLP
+CDB=YES
+VERSION=19.21.0.0.0
+HOST=dgp1
+BANNER=Oracle Database 19c Enterprise Edition Release 19.0.0.0.0 - Production
+P_REMOTE_LOGIN_PASSWORDFILE=EXCLUSIVE
+P_LOG_ARCHIVE_CONFIG=DG_CONFIG=(ORCLP,ORCLS1,ORCLS2)
+P_LOG_ARCHIVE_DEST_2=SERVICE=ORCLS1 ASYNC VALID_FOR=(ONLINE_LOGFILES,PRIMARY_ROLE) DB_UNIQUE_NAME=ORCLS1
+P_LOG_ARCHIVE_DEST_3=SERVICE=ORCLS2 ASYNC VALID_FOR=(ONLINE_LOGFILES,PRIMARY_ROLE) DB_UNIQUE_NAME=ORCLS2
+P_FAL_SERVER=ORCLS1,ORCLS2
+P_STANDBY_FILE_MANAGEMENT=AUTO
+P_DG_BROKER_START=TRUE
+P_LOCAL_LISTENER=(ADDRESS=(PROTOCOL=TCP)(HOST=dgp1.example.com)(PORT=1521))
+P_CLUSTER_DATABASE=FALSE
+ONLINE_GROUPS=3
+ONLINE_BYTES=209715200
+SRL=4
+SRL_MIN_BYTES=209715200
+WALLET=NOT_AVAILABLE
+ENC_TS=0
+FRA_USED_PCT=10
+PWUSERS=2
+BKP=/etc/passwd
+DBID=1234567890
+DF_TOTAL=4
+DF_BACKED=4
+DF_BKP_TIME=2026-11-16 22:00
+ARCH_BKP=12
+DB_BYTES=1048576
+ENC_BKP=0
+CTLBKP=STANDBY|/etc/passwd
+RU=Database Release Update : 19.21.0.0.231017
+P_SGA_TARGET=8589934592
+P_SGA_MAX_SIZE=8589934592
+RESOLVE_1=10.0.0.12
+RESOLVE_2=10.0.0.13
+EOA
+  fi
+  echo DBCTL_AUDIT_END
+  exit 0
+fi
+case "$in" in *startup*) touch "$st/up" ;; esac
+case "$in" in *"alter database archivelog"*) touch "$st/archivelog" ;; esac
+case "$in" in *"alter system set log_archive_dest_2"*) touch "$st/dest2" ;; esac
+case "$in" in *"recover managed standby"*) touch "$st/mrp" ;; esac
+case "$in" in *"alter database force logging"*) touch "$st/force" ;; esac
+case "$in" in *"alter database flashback on"*) touch "$st/flashback" ;; esac
+case "$in" in
+  *'from v$instance'*) if [[ -f "$st/up" ]]; then echo OPEN; else echo "ORA-01034: ORACLE not available"; exit 1; fi ;;
+  *"process||"*managed_standby*) echo "MRP0 WAIT_FOR_LOG seq=9" ;;
+  *managed_standby*) if [[ "$in" == *"connect sys"* || -f "$st/mrp" ]]; then echo 1; else echo 0; fi ;;
+  *"applied='YES'"*) echo "${MOCK_APPLIED:-42}" ;;
+  *"max(sequence#)"*) echo 42 ;;
+  *v\$archive_dest_status*) echo "VALID error=${MOCK_DEST_ERROR:-none} gap=NO GAP" ;;
+  *v\$archive_gap*) echo "${MOCK_GAP:-0}" ;;
+  *"name='log_archive_dest_2'"*) if [[ -f "$st/dest2" ]]; then echo "SERVICE=x"; fi ;;
+  *log_mode*) if [[ -f "$st/archivelog" ]]; then echo ARCHIVELOG; else echo NOARCHIVELOG; fi ;;
+  *force_logging*) if [[ -f "$st/force" ]]; then echo YES; else echo NO; fi ;;
+  *flashback_on*) if [[ -f "$st/flashback" ]]; then echo YES; else echo NO; fi ;;
+  *'select value from v$parameter'*) echo "/u02/oradata" ;;
+  *controlfile_type*) if [[ -f "$st/standby" ]]; then echo STANDBY; else echo CURRENT; fi ;;
+  *datafile_header*) echo 0 ;;
+  *database_role*) if [[ -f "$st/standby" ]]; then echo "PHYSICAL STANDBY"; else echo PRIMARY; fi ;;
+esac
+exit 0

@@ -1,0 +1,23 @@
+# Managed by dbctl
+@@LISTENER_NAME@@ =
+  (DESCRIPTION_LIST =
+    (DESCRIPTION =
+      (ADDRESS = (PROTOCOL = TCP)(HOST = @@THIS_HOST@@)(PORT = @@LISTENER_PORT@@))
+    )
+  )
+
+SID_LIST_@@LISTENER_NAME@@ =
+  (SID_LIST =
+    (SID_DESC =
+      (GLOBAL_DBNAME = @@THIS_UNIQUE@@)
+      (ORACLE_HOME = @@ORACLE_HOME@@)
+      (SID_NAME = @@ORACLE_SID@@)
+    )
+    (SID_DESC =
+      (GLOBAL_DBNAME = @@THIS_UNIQUE@@_DGMGRL)
+      (ORACLE_HOME = @@ORACLE_HOME@@)
+      (SID_NAME = @@ORACLE_SID@@)
+    )
+  )
+
+ADR_BASE_@@LISTENER_NAME@@ = @@ORACLE_BASE@@

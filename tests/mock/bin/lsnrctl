@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+echo "lsnrctl $*" >> "$MOCK_LOG"
+mkdir -p "$MOCK_STATE"
+case "$1" in
+  start) touch "$MOCK_STATE/listener" ;;
+  status) [[ -f "$MOCK_STATE/listener" ]] || exit 1 ;;
+esac
+exit 0

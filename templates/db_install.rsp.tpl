@@ -1,0 +1,17 @@
+oracle.install.responseFileVersion=/oracle/install/rspfmt_dbinstall_response_schema_@@RSP_SCHEMA@@
+oracle.install.option=INSTALL_DB_SWONLY
+UNIX_GROUP_NAME=@@OINSTALL_GROUP@@
+INVENTORY_LOCATION=@@INVENTORY_DIR@@
+ORACLE_HOME=@@ORACLE_HOME@@
+ORACLE_BASE=@@ORACLE_BASE@@
+oracle.install.db.InstallEdition=@@DB_EDITION@@
+oracle.install.db.OSDBA_GROUP=@@DBA_GROUP@@
+oracle.install.db.OSOPER_GROUP=@@OPER_GROUP@@
+oracle.install.db.OSBACKUPDBA_GROUP=@@BACKUPDBA_GROUP@@
+oracle.install.db.OSDGDBA_GROUP=@@DGDBA_GROUP@@
+oracle.install.db.OSKMDBA_GROUP=@@KMDBA_GROUP@@
+oracle.install.db.OSRACDBA_GROUP=@@RACDBA_GROUP@@
+oracle.install.db.rootconfig.executeRootScript=false
+SECURITY_UPDATES_VIA_MYORACLESUPPORT=false
+DECLINE_SECURITY_UPDATES=true
+@@RSP_EXTRA@@

@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+in="$(cat)"
+st="$MOCK_STATE"; mkdir -p "$st"
+printf '%s\n' "$in" | sed -E 's#(connect sys/")[^"]*#\1***#; s/^/DGMGRL| /' >> "$MOCK_LOG"
+if grep -q 'create configuration' <<<"$in"; then touch "$st/broker"; : > "$st/members"; fi
+while IFS= read -r l; do
+  if [[ "$l" =~ ^add\ database\ \'([A-Za-z0-9_]+)\' ]]; then echo "${BASH_REMATCH[1]}" >> "$st/members"; fi
+done <<<"$in"
+if grep -q 'show configuration' <<<"$in"; then
+  if [[ -f "$st/broker" ]]; then
+    echo "Configuration - dg_cfg"; echo; echo "  Protection Mode: MaxPerformance"; echo "  Members:"
+    echo "  ORCLP - Primary database"
+    while IFS= read -r m; do [[ -n "$m" ]] && echo "    $m - Physical standby database"; done < "$st/members"
+    echo; echo "Fast-Start Failover:  Disabled"; echo; echo "Configuration Status:"; echo "SUCCESS   (status updated 3 seconds ago)"
+  else
+    echo "ORA-16532: Oracle Data Guard broker configuration does not exist"
+  fi
+fi
+exit 0

@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+in="$(cat)"
+mkdir -p "$MOCK_STATE" "$ORACLE_HOME/dbs"
+printf '%s\n' "$in" | sed -E 's#(connect (target|auxiliary) sys/")[^"]*#\1***#; s/^/RMAN| /' >> "$MOCK_LOG"
+[[ -n "${MOCK_RMAN_FAIL:-}" && ( -z "${MOCK_RMAN_FAIL_ON:-}" || "$in" =~ $MOCK_RMAN_FAIL_ON ) ]] && { echo "$MOCK_RMAN_FAIL"; exit 1; }
+if [[ ( "$in" == *"restore "* || "$in" == *"recover database"* || "$in" == *"catalog start"* || "$in" == *"report schema"* ) && "$in" != *"connect target"* ]]; then
+  echo "RMAN-00571: ==========================================================="; echo "RMAN-03002: failure of command"; echo "RMAN-06171: not connected to target database"; exit 1
+fi
+if [[ "$in" == *"restore standby controlfile from"* ]]; then
+  if [[ -n "${MOCK_CTL_OK:-}" && "$in" != *"${MOCK_CTL_OK}"* ]]; then echo "RMAN-06172: no AUTOBACKUP found or specified handle is not a valid copy or piece"; exit 1; fi
+  touch "$MOCK_STATE/standby"
+fi
+[[ "$in" == *"duplicate"* ]] && touch "$MOCK_STATE/standby"
+touch "$MOCK_STATE/up" "$ORACLE_HOME/dbs/spfile${ORACLE_SID}.ora"
+exit 0

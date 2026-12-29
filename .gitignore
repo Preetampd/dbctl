@@ -1,0 +1,26 @@
+# Built tarballs and packages
+dist/
+*.tar.gz
+*.rpm
+
+# Local configuration and secrets: never commit
+conf/dbctl.conf
+conf/license.lic
+*.pem
+*.key
+*.lic
+orapw*
+*.pwd
+
+# Logs, reports and job state
+*.log
+logs/
+reports/
+
+# Backups of old sources
+orig/
+
+# Editor and OS files
+*~
+*.swp
+.DS_Store

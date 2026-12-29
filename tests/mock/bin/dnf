@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+echo "$(basename "$0") $*" >> "${MOCK_LOG:-/dev/null}"
+if [[ -n "${MOCK_DNF_FAIL:-}" && "$*" == *"$MOCK_DNF_FAIL"* ]]; then
+  echo "No match for argument: $*"; echo "Error: Unable to find a match: $*"
+  exit 1
+fi
+exit 0
