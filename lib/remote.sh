@@ -153,6 +153,10 @@ remote_main() {
   if [[ "$sub" == "analyze" ]]; then mode_banner analyze "control machine / ${#NODE_HOSTS[@]} server(s): ${NODE_HOSTS[*]} / workflow ${WORKFLOW}"
   else mode_banner deploy "control machine / ${#NODE_HOSTS[@]} server(s): ${NODE_HOSTS[*]} / workflow ${WORKFLOW}"; fi
   log_info "workflow ${WORKFLOW}: ${#NODE_HOSTS[@]} server(s): ${NODE_HOSTS[*]}"
+  if [[ "$sub" == "analyze" ]]; then
+    log_info "analyze copies the dbctl toolkit and config into ${REMOTE_DIR} on each server so it can run there; it installs no Oracle software and creates no database"
+    if (( FIXUP )); then log_warn "--fixup also changes the operating system of each server (packages, oracle user, sysctl, hosts, firewall)"; fi
+  fi
   local rc=0 hint=""
   if [[ "$sub" == "analyze" ]]; then
     remote_analyze_all || rc=$?

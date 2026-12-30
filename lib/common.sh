@@ -149,7 +149,7 @@ mode_result() {
   if (( $2 == 0 )); then text="${mode} finished OK"; else text="${mode} finished with problems"; fi
   case "$mode" in
     "DRY-RUN") text="${text}: NOTHING was changed. Repeat the command without --dry-run to apply it." ;;
-    "ANALYZE") text="${text}: nothing was changed." ;;
+    "ANALYZE") text="${text}: nothing was changed (on remote servers only the dbctl toolkit was copied)." ;;
   esac
   _log_file "$(_ts) [INFO] RESULT ${text}"
   if (( $2 == 0 )); then printf '\n%s\n' "$(_c green "RESULT  ${text}")"; else printf '\n%s\n' "$(_c red "RESULT  ${text}")"; fi

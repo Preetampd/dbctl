@@ -6,6 +6,8 @@ set -u
 HERE="$(cd "$(dirname "$0")" && pwd)"
 ROOT="$(dirname "$HERE")"
 T="$(mktemp -d "${TMPDIR:-/tmp}/dbctl-test.XXXXXX")"
+mkdir -p "$T/mockbkp"; echo "mock backup piece" >"$T/mockbkp/piece"
+export MOCK_BKP_FILE="$T/mockbkp/piece"
 trap 'rm -rf "$T"' EXIT
 mkdir -p "$T/tmp"
 
@@ -173,6 +175,9 @@ assert_has "cloud provider detected (aws)" "$OUT" "running on aws"
 mkconf fx
 dg fx analyze --role primary --fixup
 assert_rc "analyze --fixup succeeds" 0
+assert_has "fixup says it changes the OS" "$OUT" "this CHANGES the operating system"
+assert_has "fixup says it installs no Oracle software" "$OUT" "does NOT create a database"
+assert_lacks "plain analyze has no fixup notice" "$(dg an analyze --role primary; echo "$OUT")" "this CHANGES the operating system"
 assert_file_has "fixup wrote sysctl file" "$T/fx/etc/sysctl.conf" "fs.aio-max-nr = 1048576"
 assert_file_has "fixup wrote limits file" "$T/fx/etc/limits.conf" "hard nofile 65536"
 assert_file_has "fixup added hosts entry" "$T/fx/etc/hosts" "10.0.0.12 dgs1.example.com dgs1"
@@ -874,7 +879,7 @@ assert_rc "SET_HOSTNAME=1 is refused in the standby workflow" 1
 assert_has "hostname is verified, never changed" "$OUT" "never changes"
 MOCK_AUDIT="$T/sbb/audit" dg sbb deploy --role standby --index 1 --steps primary_check --skip-preflight < /dev/null
 assert_has "the change file is shown to the DBA" "$OUT" "parameter-change file for the primary"
-printf 'CTLBKP=BACKUP|/nonexistent/dbctl/ctl1\nBKP=/etc/passwd\n' >"$T/sbt3/audit2"
+printf 'CTLBKP=BACKUP|/nonexistent/dbctl/ctl1\nBKP=%s\n' "$MOCK_BKP_FILE" >"$T/sbt3/audit2"
 sed -n '2,$p' "$T/sbt3/audit" >>"$T/sbt3/audit2"
 MOCK_AUDIT="$T/sbt3/audit2" dg sbt3 deploy --role standby --index 1 --steps primary_check --skip-preflight
 assert_has "no readable control file backup is a failure" "$OUT" "no readable control file backup"

@@ -79,6 +79,10 @@ cmd_analyze() {
   mode_banner analyze "${THIS_HOST} / ${THIS_ROLE} / workflow ${WORKFLOW}"
   run_preflight || rc=2
   if (( FIXUP )); then
+    log_section "fixup: this CHANGES the operating system of ${THIS_HOST}"
+    log_info "It will, where needed: install OS packages, create the ${OS_USER} user and groups, mount configured volumes,"
+    log_info "write ${SYSCTL_FILE} and the limits file, add host entries to ${HOSTS_FILE}, open port ${LISTENER_PORT}/tcp in firewalld."
+    log_info "It does NOT unpack or install Oracle software and does NOT create a database."
     if (( rc != 0 )); then log_warn "pre-flight has failures; applying fixups for what can be fixed"; fi
     step_os_prep
     log_section "re-running pre-flight after fixups"

@@ -191,6 +191,8 @@ Adding a standby later: append it to `STANDBY_HOSTS` / `STANDBY_UNIQUE_NAMES`, t
 
 ## License and contributing
 
+Copyright 2026 Preetam H Dalabanjan.
+
 dbctl is licensed under the Apache License, Version 2.0 (see `LICENSE` and `NOTICE`). You may use, modify and
 redistribute it, including commercially, under the terms of that license. It comes **without warranty**: test in a
 non-production environment first, and review the change file before anything touches a production primary.

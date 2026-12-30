@@ -7,7 +7,7 @@ printf '%s\n' "$in" | sed -E 's#(connect sys/")[^"]*#\1***#; s/^/SQL| /' >> "$MO
 if [[ "$in" == *DBCTL_AUDIT_BEGIN* ]]; then
   [[ -n "${MOCK_AUDIT_FAIL:-}" ]] && { echo "ORA-01017: invalid username/password; logon denied"; exit 1; }
   echo DBCTL_AUDIT_BEGIN
-  if [[ -n "${MOCK_AUDIT:-}" && -r "$MOCK_AUDIT" ]]; then cat "$MOCK_AUDIT"; else cat <<'EOA'
+  if [[ -n "${MOCK_AUDIT:-}" && -r "$MOCK_AUDIT" ]]; then cat "$MOCK_AUDIT"; else sed "s#@@BKP@@#${MOCK_BKP_FILE:-/etc/passwd}#g" <<'EOA'
 LOG_MODE=ARCHIVELOG
 FORCE_LOGGING=YES
 FLASHBACK=YES
@@ -36,7 +36,7 @@ WALLET=NOT_AVAILABLE
 ENC_TS=0
 FRA_USED_PCT=10
 PWUSERS=2
-BKP=/etc/passwd
+BKP=@@BKP@@
 DBID=1234567890
 DF_TOTAL=4
 DF_BACKED=4
@@ -44,7 +44,7 @@ DF_BKP_TIME=2026-11-16 22:00
 ARCH_BKP=12
 DB_BYTES=1048576
 ENC_BKP=0
-CTLBKP=STANDBY|/etc/passwd
+CTLBKP=STANDBY|@@BKP@@
 RU=Database Release Update : 19.21.0.0.231017
 P_SGA_TARGET=8589934592
 P_SGA_MAX_SIZE=8589934592

@@ -6,6 +6,10 @@ First public release, under the Apache License 2.0.
 
 - The whole tool is free and open source. The license-file system was removed: there are no keys, no limits and no
   `license` command.
+- `analyze --fixup` now prints what it will change on the operating system before it starts, and says it installs no
+  Oracle software and creates no database. `remote analyze` says that it copies the toolkit and config to each server.
+- Tests: the mock primary no longer reports `/etc/passwd` as its backup piece, so the suite also passes for a normal
+  user (it failed in CI on `/etc/sudoers`).
 - Standby for an existing primary, including `BACKUP_STRATEGY=restore` (a checkpointed 14-state restore from RMAN
   backup pieces), with `USE_BROKER=0` supported.
 - Fixed: a command that failed in the middle of a step was ignored, because steps run with `set -e` switched off.
