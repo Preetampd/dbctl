@@ -5,16 +5,34 @@
 # shellcheck shell=bash
 
 # Idempotent PL/SQL: add standby redo logs until there is one more group than online redo
-# (same size, thread 1). Used on the primary and again on each standby.
+# (same size, thread 1). Used on the primary and again on each standby. Works with and without
+# db_create_file_dest: without it the files are named explicitly next to the online redo logs
+# (or placed in the same ASM disk group).
 srl_plsql() {
   cat <<'EOSQL'
 declare
-  v_groups number; v_bytes number; v_srl number;
+  v_groups number; v_bytes number; v_srl number; v_max number;
+  v_omf varchar2(512); v_member varchar2(1024); v_dir varchar2(1024);
 begin
   select max(bytes), count(*) into v_bytes, v_groups from v$log where thread# = 1;
   select count(*) into v_srl from v$standby_log where thread# = 1;
+  select max(group#) into v_max from v$logfile;
+  select max(value) into v_omf from v$parameter where name = 'db_create_file_dest';
+  select min(member) into v_member from v$logfile where type = 'ONLINE';
+  if v_member like '+%' then
+    v_dir := substr(v_member, 1, instr(v_member, '/') - 1);
+  else
+    v_dir := substr(v_member, 1, instr(v_member, '/', -1));
+  end if;
   for i in 1 .. (v_groups + 1 - v_srl) loop
-    execute immediate 'alter database add standby logfile thread 1 size ' || v_bytes;
+    if v_omf is not null then
+      execute immediate 'alter database add standby logfile thread 1 size ' || v_bytes;
+    elsif v_member like '+%' then
+      execute immediate 'alter database add standby logfile thread 1 (''' || v_dir || ''') size ' || v_bytes;
+    else
+      execute immediate 'alter database add standby logfile thread 1 group ' || (v_max + i)
+        || ' (''' || v_dir || 'srl' || (v_max + i) || '.log'') size ' || v_bytes;
+    end if;
   end loop;
 end;
 /

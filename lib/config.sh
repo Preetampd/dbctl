@@ -313,6 +313,7 @@ apply_defaults() {
   : "${RMAN_STALL_MINUTES:=30}"          # restore strategy: stop RMAN when its log does not grow for this long (0 = never)
   : "${RMAN_TIMEOUT_MINUTES:=0}"         # restore strategy: overall RMAN limit (0 = none)
   : "${RESTORE_SQL_TIMEOUT:=600}"        # restore strategy: seconds a SQL*Plus call may take
+  : "${RESTORE_CONTROLFILE_TRIES:=40}"    # restore strategy: most backup files tried as a standby control file backup (names only set the order)
   : "${RESET_JOB:=0}"                    # 1 = forget the recorded job states and start the restore workflow over
   : "${STANDBY_PARALLEL:=0}"             # 1 = build the standbys at the same time (default: one at a time, to spare the production primary)
   : "${PRIMARY_CHANGES:=script}"         # script = write primary_changes.sql only | apply = run the safe, online ones
@@ -440,6 +441,7 @@ validate_config() {
       [[ "$RMAN_STALL_MINUTES" =~ ^[0-9]+$ && "$RMAN_TIMEOUT_MINUTES" =~ ^[0-9]+$ && "$RESTORE_SQL_TIMEOUT" =~ ^[0-9]+$ ]] \
         || err+=("RMAN_STALL_MINUTES, RMAN_TIMEOUT_MINUTES and RESTORE_SQL_TIMEOUT must be numbers")
       case "$RESET_JOB" in 0|1) ;; *) err+=("RESET_JOB must be 0 or 1") ;; esac
+      [[ "$RESTORE_CONTROLFILE_TRIES" =~ ^[1-9][0-9]*$ ]] || err+=("RESTORE_CONTROLFILE_TRIES must be a positive number")
       case "$BACKUP_SOURCE" in target|location) ;; *) err+=("BACKUP_SOURCE must be target or location") ;; esac
       if [[ "$DUPLICATE_METHOD" == "backup" && "$BACKUP_SOURCE" == "location" && -z "$BACKUP_LOCATION" && "$BACKUP_STRATEGY" != "restore" ]]; then
         err+=("BACKUP_SOURCE=location needs BACKUP_LOCATION (a directory on the standby with the RMAN backup pieces)")

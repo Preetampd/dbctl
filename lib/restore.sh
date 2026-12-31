@@ -119,10 +119,12 @@ rs_s_discovery() {
   while IFS='|' read -r dx sz ct f; do
     [[ -n "$f" && "$ct" == name-suggests-control-file* && "$ct" != *UNREADABLE* ]] && cand+="${f}"$'\n'
   done <<<"$all"
-  # last resort: small pieces of any name (a control file backup is small); RMAN rejects a wrong one at once
+  # then EVERY other readable file, whatever its name or size, smallest first (a control file backup is small).
+  # RMAN rejects a piece that is not a control file backup within seconds, so a wrong guess is cheap.
+  # RESTORE_CONTROLFILE_TRIES caps the attempts (default 40).
   while IFS='|' read -r dx sz ct f; do
-    [[ -n "$f" && "$ct" != *UNREADABLE* && "$sz" -le 536870912 ]] && cand+="${f}"$'\n'
-  done < <(printf '%s' "$all" | sort -t'|' -k1,1n -k2,2n | head -n 15)
+    [[ -n "$f" && "$ct" != *UNREADABLE* ]] && cand+="${f}"$'\n'
+  done < <(printf '%s' "$all" | sort -t'|' -k2,2n | head -n "${RESTORE_CONTROLFILE_TRIES:-40}")
   cand="$(printf '%s' "$cand" | _rs_uniq)"
   if [[ -z "$cand" ]]; then
     rs_fail "no readable file can be a control file backup. On the primary run: backup current controlfile for standby format '<folder>/stby_ctl_%U'; and copy it here"
@@ -137,7 +139,7 @@ rs_s_discovery() {
     echo "Control file candidates (tried in this order):"
     printf '%s\n' "$cand" | sed 's/^/  /'
   } >>"$rep" 2>/dev/null || true
-  log_info "$n backup file(s) found; $(printf '%s\n' "$cand" | wc -l) control file candidate(s). Inventory report: ${rep}"
+  log_info "$n backup file(s) found; $(printf '%s\n' "$cand" | wc -l) control file candidate(s) (names only set the order: every readable file is tried). Inventory report: ${rep}"
 }
 
 # --------------------------------------------------------------------------
@@ -471,12 +473,30 @@ rs_failure_help() {
   esac
 }
 
+# The job records say a state is COMPLETED, but is the standby they describe still there? A server that was
+# cleaned up, rebuilt or restored from a snapshot keeps the records on a different disk, and skipping "completed"
+# states would then report success for a standby that does not exist.
+rs_check_stale_records() {
+  local pfile="${ORACLE_HOME}/dbs/init${ORACLE_SID}.ora" st
+  if (( DRY_RUN )); then return 0; fi
+  if [[ "$(job_state_status PFILE_GENERATION)" == "COMPLETED" && ! -f "$pfile" ]]; then
+    die "the job records in ${JOB_DIR} say the restore already got past PFILE_GENERATION, but ${pfile} does not exist (standby server cleaned or rebuilt?). The records are stale. Run again with --set RESET_JOB=1 to start the restore over (Oracle files are not touched by the reset)"
+  fi
+  if [[ "$(job_state_status STANDBY_CREATION_COMPLETED)" == "COMPLETED" ]]; then
+    st="$(sql_value 'select status from v$instance;')" || st=""
+    if [[ -z "$st" ]]; then
+      die "the standby ${THIS_UNIQUE} was built earlier, but instance ${ORACLE_SID} is not running now (dbctl does not start the database at boot). Start it as ${OS_USER}: sqlplus / as sysdba, then  startup mount;  alter database recover managed standby database disconnect from session;   Or rebuild with --set RESET_JOB=1"
+    fi
+  fi
+}
+
 # Entry point from step_standby_db
 restore_standby_main() {
   local pair name fn
   log_section "standby restore from backup (BACKUP_STRATEGY=restore): ${THIS_UNIQUE}; the primary is not used as a datafile source"
   job_init
   SQL_TIMEOUT="${RESTORE_SQL_TIMEOUT:-600}"; export SQL_TIMEOUT
+  rs_check_stale_records
   for pair in \
     BACKUP_DISCOVERY:rs_s_discovery BACKUP_VALIDATION:rs_s_validation TARGET_ENVIRONMENT_CHECK:rs_s_target_env \
     ORACLE_ENVIRONMENT_PREPARATION:rs_s_prepare PFILE_GENERATION:rs_s_pfile AUXILIARY_INSTANCE_START:rs_s_aux_start \

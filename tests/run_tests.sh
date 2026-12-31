@@ -756,6 +756,8 @@ CH="$(ls "$T"/sbb/logs/primary_changes_ORCLP_*.sql | head -n1)"
 assert_file_has "script: force logging" "$CH" "alter database force logging;"
 assert_file_has "script: broker start" "$CH" "alter system set dg_broker_start=TRUE scope=both;"
 assert_file_has "script: standby redo logs" "$CH" "add standby logfile thread 1"
+assert_file_has "script: standby redo logs work without db_create_file_dest" "$CH" "v_omf is not null"
+assert_file_has "script: standby redo logs get explicit file names" "$CH" "'.log'') size"
 assert_file_has "script: archivelog is manual" "$CH" "alter database archivelog"
 assert_file_has "script: tnsnames aliases for the primary" "$CH" "-- ORCLS1 ="
 assert_has "unresolvable standby host is warned about" "$OUT" "the primary cannot resolve dgs1.example.com"
@@ -985,6 +987,28 @@ assert_rc "no usable control file backup stops the job" 1
 assert_has "control file state named" "$OUT" "CONTROLFILE_RESTORE: FAILED"
 assert_has "hint tells how to make the control file backup" "$OUT" "backup current controlfile for standby"
 assert_count "datafiles are not restored without a control file" "$T/rs6/mock.log" "restore database;" 0
+
+# a control file backup with an odd name AND a large size is still found (names only set the order)
+sbconf rsa 'DUPLICATE_METHOD=backup' 'BACKUP_STRATEGY=restore' "BACKUP_LOCATION=$T/rsa/bkp" 'RMAN_POLL_SECONDS=1'
+mkdir -p "$T/rsa/bkp"; for f in db_full_01 arch_01; do printf 'x' >"$T/rsa/bkp/$f"; done
+truncate -s 700M "$T/rsa/bkp/zz_odd_big_piece" 2>/dev/null || printf 'x' >"$T/rsa/bkp/zz_odd_big_piece"
+dg rsa deploy --role standby --index 1 --steps primary_check --skip-preflight --pwfile "$T/orapw_src"
+MOCK_CTL_OK="zz_odd_big_piece" dg rsa deploy --role standby --index 1 --steps standby_db --skip-preflight --pwfile "$T/orapw_src"
+assert_rc "a large, oddly named control file backup is found" 0
+assert_file_has "the large piece is the one used" "$T/rsa/logs/jobs/ORCLP_ORCLS1/states/_env.rec" "CTL_USED=$T/rsa/bkp/zz_odd_big_piece"
+
+# stale job records: states say COMPLETED but the standby's files are gone
+sbconf rsq 'DUPLICATE_METHOD=backup' 'BACKUP_STRATEGY=restore' "BACKUP_LOCATION=$T/rsq/bkp" 'RMAN_POLL_SECONDS=1'
+mkdir -p "$T/rsq/bkp"; for f in db_full_01 arch_01 stby_ctl_01; do printf 'x' >"$T/rsq/bkp/$f"; done
+dg rsq deploy --role standby --index 1 --steps primary_check --skip-preflight --pwfile "$T/orapw_src"
+dg rsq deploy --role standby --index 1 --steps standby_db --skip-preflight --pwfile "$T/orapw_src"
+assert_rc "build for the stale-records test completes" 0
+rm -f "$T"/rsq/home/dbs/init*.ora
+dg rsq deploy --role standby --index 1 --steps standby_db --skip-preflight --pwfile "$T/orapw_src"
+assert_rc "stale records are refused" 1
+assert_has "stale records say how to start over" "$OUT" "RESET_JOB=1"
+dg rsq deploy --role standby --index 1 --steps standby_db --skip-preflight --pwfile "$T/orapw_src" --set RESET_JOB=1
+assert_rc "RESET_JOB=1 rebuilds after stale records" 0
 
 # validation: incomplete backup and wrong DBID
 sbconf rs7 'DUPLICATE_METHOD=backup' 'BACKUP_STRATEGY=restore' "BACKUP_LOCATION=$T/rs7/bkp" 'RMAN_POLL_SECONDS=1'

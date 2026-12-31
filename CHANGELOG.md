@@ -8,6 +8,14 @@ First public release, under the Apache License 2.0.
   `license` command.
 - `analyze --fixup` now prints what it will change on the operating system before it starts, and says it installs no
   Oracle software and creates no database. `remote analyze` says that it copies the toolkit and config to each server.
+- Fixed: the standby-redo-log statement in the primary change file failed with ORA-02236 when `db_create_file_dest` was
+  not set. It now names the files itself (next to the online redo logs, or in the same ASM disk group).
+- Standby restore: every readable file in the backup folder is now tried as the standby control file backup, whatever
+  its name or size (names only set the order; `RESTORE_CONTROLFILE_TRIES`, default 40, caps the attempts). Before, only
+  name matches and the 15 smallest files up to 512 MB were tried.
+- Standby restore: if the job records say states are done but the standby's parameter file is gone, or the finished
+  standby's instance is not running, dbctl now stops and says so, instead of skipping the states and reporting success.
+  `--set RESET_JOB=1` starts over.
 - Tests: the mock primary no longer reports `/etc/passwd` as its backup piece, so the suite also passes for a normal
   user (it failed in CI on `/etc/sudoers`).
 - Standby for an existing primary, including `BACKUP_STRATEGY=restore` (a checkpointed 14-state restore from RMAN
